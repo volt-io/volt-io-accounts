@@ -11,6 +11,33 @@ components:
       minimum: 1
       description: The total value of the transaction represented in minor units (e.g. 100 for 1.00 EUR). Must be a positive integer.
       example: 123
+    AccountThresholdAmount:
+      type: integer
+      format: int64
+      minimum: 1
+      description: 'Minimum available balance, in minor units of the account currency (e.g. 10000 for 100.00 EUR).'
+      example: 10000
+    TimeOfDay:
+      type: string
+      description: 'Time of day in UTC, in HH:mm format (00:00–23:59). Does not follow daylight saving time.'
+      example: '14:00'
+    Weekday:
+      type: string
+      description: Day of the week.
+      enum:
+        - MONDAY
+        - TUESDAY
+        - WEDNESDAY
+        - THURSDAY
+        - FRIDAY
+        - SATURDAY
+        - SUNDAY
+    DayOfMonth:
+      type: integer
+      minimum: 1
+      maximum: 31
+      description: 'Day of the month. In shorter months, the last day of the month is used.'
+      example: 15
     AccountIdentifier:
       description: A container for a single account identifier. Exactly one of the listed structures must be provided.
       anyOf:

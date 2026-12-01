@@ -38,6 +38,8 @@ tags:
     description: Verification services for ensuring beneficiary account ownership.
   - name: Trusted accounts
     description: Operations related to trusted accounts.
+  - name: Settlement scheduler
+    description: Automated recurring settlements of the account balance to a trusted account.
   - name: Named Accounts
     description: Named account order operations.
   - name: Sandbox
@@ -1056,6 +1058,154 @@ paths:
         '500':
           $ref: '#/components/responses/500'
   #
+  # Operations related to Settlement Schedulers
+  #
+  /settlement-schedulers:
+    get:
+      tags:
+        - Settlement scheduler
+      summary: List settlement schedulers
+      description: 'Lists settlement schedulers of the accounts owned by the caller and by the customers in the caller''s hierarchy, newest first.'
+      operationId: list-settlement-schedulers
+      parameters:
+        - $ref: '#/components/parameters/XVoltApiVersion'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/PageParam'
+        - name: active
+          in: query
+          required: false
+          description: Find only active/inactive settlement schedulers.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Settlement schedulers list.
+          headers:
+            limit:
+              $ref: '#/components/headers/PaginationLimit'
+            page:
+              $ref: '#/components/headers/PaginationPage'
+            page-count:
+              $ref: '#/components/headers/PaginationPageCount'
+            total-items:
+              $ref: '#/components/headers/PaginationTotalItems'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SettlementSchedulerDetails'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+  '/accounts/{accountId}/settlement-scheduler':
+    get:
+      tags:
+        - Settlement scheduler
+      summary: Get settlement scheduler
+      description: Returns the settlement scheduler configured for the specified account.
+      operationId: get-settlement-scheduler
+      parameters:
+        - $ref: '#/components/parameters/XVoltApiVersion'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Unique identifier of the account.
+      responses:
+        '200':
+          description: Settlement scheduler details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementSchedulerDetails'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+    put:
+      tags:
+        - Settlement scheduler
+      summary: Create or replace settlement scheduler
+      description: Creates or replaces the settlement scheduler of the specified Volt account. The whole configuration is replaced.
+      operationId: upsert-settlement-scheduler
+      parameters:
+        - $ref: '#/components/parameters/XVoltApiVersion'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Unique identifier of the Volt account the funds are settled from.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertSettlementSchedulerRequest'
+            examples:
+              dailyExample:
+                $ref: '#/components/examples/UpsertSettlementSchedulerDailyExample'
+              mixedRulesWithThresholdExample:
+                $ref: '#/components/examples/UpsertSettlementSchedulerMixedRulesExample'
+      responses:
+        '204':
+          description: Settlement scheduler stored.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '415':
+          $ref: '#/components/responses/415'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+    delete:
+      tags:
+        - Settlement scheduler
+      summary: Delete settlement scheduler
+      description: Deletes the settlement scheduler of the specified account. Idempotent - deleting a non-existent scheduler succeeds.
+      operationId: delete-settlement-scheduler
+      parameters:
+        - $ref: '#/components/parameters/XVoltApiVersion'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Unique identifier of the account.
+      responses:
+        '204':
+          description: Settlement scheduler deleted.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+  #
   # Operations related to Named Accounts
   #
   /orders/named-accounts:
@@ -1521,6 +1671,134 @@ components:
         active:
           type: boolean
           description: Boolean flag indicating if the trusted account is currently enabled for processing transactions.
+    UpsertSettlementSchedulerRequest:
+      type: object
+      required:
+        - trustedAccountId
+        - active
+        - rules
+      properties:
+        trustedAccountId:
+          type: string
+          format: uuid
+          description: Id of the trusted account the funds are settled to. Must be active and belong to the owner of the account.
+          example: efffed42-40f7-4bd2-840d-908aae9a33ad
+        active:
+          type: boolean
+          description: Whether the scheduler triggers settlements. An inactive scheduler keeps its configuration.
+        rules:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: Schedule rules. Rules of different types can be combined.
+          items:
+            $ref: '#/components/schemas/SettlementSchedulerRule'
+        threshold:
+          $ref: '#/components/schemas/SettlementSchedulerThreshold'
+    SettlementSchedulerDetails:
+      type: object
+      required:
+        - accountId
+        - customerId
+        - trustedAccountId
+        - active
+        - rules
+      properties:
+        accountId:
+          type: string
+          format: uuid
+          description: Id of the Volt account the funds are settled from.
+          example: 7523a8d3-70a9-4448-822a-ba1a38e0b715
+        customerId:
+          type: string
+          format: uuid
+          description: Identifier of the customer owning the account.
+          example: 40bb9716-fb00-484e-b4a2-eb3a220b3906
+        trustedAccountId:
+          type: string
+          format: uuid
+          description: Id of the trusted account the funds are settled to.
+          example: efffed42-40f7-4bd2-840d-908aae9a33ad
+        active:
+          type: boolean
+          description: Whether the scheduler triggers settlements.
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettlementSchedulerRule'
+        threshold:
+          $ref: '#/components/schemas/SettlementSchedulerThreshold'
+    SettlementSchedulerRule:
+      description: A single schedule rule. The `type` property determines which other properties are required.
+      required:
+        - type
+      properties:
+        type:
+          $ref: '#/components/schemas/SettlementSchedulerRuleType'
+      oneOf:
+        - $ref: '#/components/schemas/DailySettlementSchedulerRule'
+        - $ref: '#/components/schemas/WeeklySettlementSchedulerRule'
+        - $ref: '#/components/schemas/MonthlySettlementSchedulerRule'
+      discriminator:
+        propertyName: type
+        mapping:
+          DAILY: '#/components/schemas/DailySettlementSchedulerRule'
+          WEEKLY: '#/components/schemas/WeeklySettlementSchedulerRule'
+          MONTHLY: '#/components/schemas/MonthlySettlementSchedulerRule'
+    SettlementSchedulerRuleType:
+      type: string
+      description: Type of the schedule rule.
+      enum:
+        - DAILY
+        - WEEKLY
+        - MONTHLY
+    DailySettlementSchedulerRule:
+      type: object
+      description: Settles every day at the given time.
+      required:
+        - type
+        - timeOfDay
+      properties:
+        type:
+          $ref: '#/components/schemas/SettlementSchedulerRuleType'
+        timeOfDay:
+          $ref: "accounts-common.yaml#/components/schemas/TimeOfDay"
+    WeeklySettlementSchedulerRule:
+      type: object
+      description: Settles every week on the given day at the given time.
+      required:
+        - type
+        - dayOfWeek
+        - timeOfDay
+      properties:
+        type:
+          $ref: '#/components/schemas/SettlementSchedulerRuleType'
+        dayOfWeek:
+          $ref: "accounts-common.yaml#/components/schemas/Weekday"
+        timeOfDay:
+          $ref: "accounts-common.yaml#/components/schemas/TimeOfDay"
+    MonthlySettlementSchedulerRule:
+      type: object
+      description: Settles every month on the given day at the given time.
+      required:
+        - type
+        - dayOfMonth
+        - timeOfDay
+      properties:
+        type:
+          $ref: '#/components/schemas/SettlementSchedulerRuleType'
+        dayOfMonth:
+          $ref: "accounts-common.yaml#/components/schemas/DayOfMonth"
+        timeOfDay:
+          $ref: "accounts-common.yaml#/components/schemas/TimeOfDay"
+    SettlementSchedulerThreshold:
+      type: object
+      description: Minimum available balance required to trigger a settlement.
+      required:
+        - amount
+      properties:
+        amount:
+          $ref: "accounts-common.yaml#/components/schemas/AccountThresholdAmount"
     PaymentReference:
       type: string
       pattern: '^(?=.*\S)[a-zA-Z0-9\/\-?:().,''+ ]*$'
@@ -2546,6 +2824,28 @@ components:
         communication:
           notifications:
             url: 'https://mywebsite.com/webhooks'
+    UpsertSettlementSchedulerDailyExample:
+      summary: Daily settlement
+      value:
+        trustedAccountId: efffed42-40f7-4bd2-840d-908aae9a33ad
+        active: true
+        rules:
+          - type: DAILY
+            timeOfDay: '16:00'
+    UpsertSettlementSchedulerMixedRulesExample:
+      summary: Weekly and monthly settlements above a threshold
+      value:
+        trustedAccountId: efffed42-40f7-4bd2-840d-908aae9a33ad
+        active: true
+        rules:
+          - type: WEEKLY
+            dayOfWeek: FRIDAY
+            timeOfDay: '09:00'
+          - type: MONTHLY
+            dayOfMonth: 31
+            timeOfDay: '06:00'
+        threshold:
+          amount: 1000000
     InternalRequestEURExample:
       value:
         type: INTERNAL
